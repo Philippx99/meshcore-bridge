@@ -1,0 +1,5 @@
+meshcore>=2.3,<3
+bleak
+fastapi
+uvicorn
+websockets

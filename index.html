@@ -1,0 +1,102 @@
+<!doctype html><html lang="de"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>MeshCore Bridge</title>
+<style>
+:root{color-scheme:dark;--bg:#101b24;--panel:#182733;--line:#2b4050;--text:#e6eef2;--dim:#91a7b5;--own:#1f5560;--hi:#ffb547}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--text);font:15px/1.45 "Segoe UI",system-ui,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+button,input{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+button{cursor:pointer}:focus-visible{outline:2px solid var(--hi)}
+header{display:flex;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line)}
+#status{flex:1}#dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#e06458;margin-right:6px}
+main{flex:1;display:flex;min-height:0}
+nav{width:270px;overflow:auto;border-right:1px solid var(--line)}
+nav h2{font-size:13px;color:var(--dim);margin:14px 12px 4px}
+nav button{display:block;width:100%;text-align:left;border:0;border-radius:0;background:none}
+nav button.on{background:var(--panel)}nav button.new{color:var(--hi);font-weight:700}small{color:var(--dim);display:block;font-size:12px}
+section{flex:1;display:flex;flex-direction:column;min-width:0}
+#title{padding:8px 12px;margin:0;font-size:17px}#log{flex:1;overflow:auto;padding:0 12px}
+.m{max-width:80%;width:fit-content;background:var(--panel);border-radius:12px 12px 12px 2px;padding:7px 11px;margin:6px 0;overflow-wrap:anywhere;white-space:pre-wrap}
+.m.out{margin-left:auto;background:var(--own);border-radius:12px 12px 2px 12px}
+form{display:flex;gap:8px;padding:10px}#text{flex:1;min-width:0}
+.path{display:inline-block;font-size:12px;padding:3px 9px;margin-top:6px;background:transparent;border:1px solid var(--line);color:var(--text)}.path-detail{display:block;font-size:12px;margin-top:4px;color:var(--dim)}
+#back{display:none}dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;width:min(92vw,380px)}
+dialog button{width:100%;margin-top:8px}
+@media(max-width:700px){nav{width:100%}section{display:none}body.chat nav{display:none}body.chat section{display:flex}#back{display:block}}
+</style>
+<header><div id="status"><span id="dot"></span><span id="st">Verbinde mit Server…</span><small id="err"></small></div><button id="scan">Geräte suchen</button></header>
+<main><nav id="nav"></nav><section><div style="display:flex;align-items:center"><button id="back">Zurück</button><h1 id="title">Wähle links einen Kanal oder Kontakt</h1></div>
+<div id="log"></div><form id="form"><input id="text" maxlength="130" placeholder="Nachricht" autocomplete="off" disabled><button>Senden</button></form></section></main>
+<dialog id="dlg"><div id="list"></div><button id="off">Trennen</button><button id="close">Schließen</button></dialog>
+<script>
+const $=id=>document.getElementById(id);
+let channels={},nodes=[],convs=[],unread=new Set(),openPaths=new Set(),current=null,connected=false,seq=0;
+const el=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text??'';if(cls)e.className=cls;return e};
+const time=t=>t?new Date(t*1000).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'nie';
+async function api(path,body){
+  const r=await fetch(path,body&&{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const d=await r.json();if(!r.ok)throw new Error(d.detail);return d}
+function name(c){const id=c.slice(2);return c[0]=='c'?(channels[id]||'Kanal '+id):(nodes.find(n=>n.key.startsWith(id))?.name||id)}
+function item(conv,label,sub){
+  const b=el('button',label,(conv==current?'on ':'')+(unread.has(conv)?'new':''));
+  if(sub)b.append(el('small',sub));b.onclick=()=>open_(conv);$('nav').append(b)}
+function drawNav(){
+  $('nav').replaceChildren(el('h2','Kanäle'));
+  const ch=new Set([...Object.keys(channels).map(i=>'c:'+i),...convs.filter(c=>c[0]=='c')]);
+  ch.forEach(c=>item(c,name(c)));
+  $('nav').append(el('h2','Direktnachrichten und Nodes'));
+  const types=['Node','Chat','Repeater','Raumserver','Sensor'],seen=new Set();
+  nodes.forEach(n=>{const c='d:'+n.key.slice(0,12);seen.add(c);item(c,n.name,(types[n.type]||'Node')+', zuletzt '+time(n.last_seen))});
+  convs.filter(c=>c[0]=='d'&&!seen.has(c)).forEach(c=>item(c,name(c)));
+  if(current)$('title').textContent=name(current)}
+function bubble(m){
+  const d=el('div',m.text,'m'+(m.out?' out':''));d.id='m'+m.id;
+  const info=[m.out?null:m.sender,time(m.ts),m.hops==null?null:(m.hops?m.hops+' Hops':'direkt'),
+    m.snr==null?null:'SNR '+m.snr+' dB',m.rssi==null?null:'RSSI '+m.rssi+' dBm',m.status].filter(Boolean);
+  d.append(el('small',info.join(', ')));
+  const pathText=m.path?'Funkpfad: '+m.path:
+    (m.hops===0?'Direkt empfangen – keine Zwischenstationen':'Für diese Nachricht sind keine Pfaddaten verfügbar');
+  const btn=el('button','Funkpfad anzeigen','path'),line=el('small',pathText,'path-detail');
+  line.hidden=true;
+  btn.setAttribute('type','button');
+  btn.onclick=()=>{
+    line.hidden=!line.hidden;
+    btn.textContent=line.hidden?'Funkpfad anzeigen':'Funkpfad ausblenden';
+  };
+  d.append(btn,line);
+  const old=$('m'+m.id);if(old)old.replaceWith(d);else{$('log').append(d);$('log').scrollTop=1e9}}
+async function open_(conv){
+  current=conv;unread.delete(conv);document.body.classList.add('chat');
+  $('text').disabled=false;$('text').maxLength=conv[0]=='c'?130:150;drawNav();
+  const n=++seq,list=await api('/api/messages?conv='+encodeURIComponent(conv));
+  if(n!=seq)return;$('log').replaceChildren();list.forEach(bubble)}
+function showState(s){
+  connected=s.status=='verbunden';
+  const v=s.battery_mv,pct=v?Math.round(Math.min(100,Math.max(0,(v-3300)/9))):null;
+  $('dot').style.background=connected?'#5fd39a':s.status=='verbinde'?'#ffb547':'#e06458';
+  $('st').textContent=(connected?'Verbunden mit '+(s.name||s.address):s.status=='verbinde'?'Verbinde…':'Getrennt')+(v?`, Akku ca. ${pct} % (${(v/1000).toFixed(2)} V)`:'');
+  $('err').textContent=s.error||''}
+async function load(){
+  const s=await api('/api/state');channels=s.channels;showState(s.state);
+  nodes=await api('/api/nodes');convs=await api('/api/conversations');drawNav();if(current)open_(current)}
+function socket(){
+  const ws=new WebSocket(`ws://${location.host}/ws`);
+  ws.onopen=()=>load();
+  ws.onclose=()=>{showState({status:'getrennt',error:'Keine Verbindung zum PC. Neuer Versuch läuft.'});setTimeout(socket,3000)};
+  ws.onmessage=async e=>{const {type,data}=JSON.parse(e.data);
+    if(type=='state')showState(data);
+    if(type=='channels'){channels=data;drawNav()}
+    if(type=='nodes'){nodes=await api('/api/nodes');drawNav()}
+    if(type=='message'){if(!convs.includes(data.conv))convs.push(data.conv);
+      if(data.conv==current)bubble(data);else if(!data.out)unread.add(data.conv);drawNav()}}}
+$('form').onsubmit=async e=>{e.preventDefault();const text=$('text').value.trim();if(!text||!current)return;
+  try{await api('/api/send',{conv:current,text});$('text').value=''}catch(x){$('err').textContent=x.message}};
+$('back').onclick=()=>document.body.classList.remove('chat');
+$('scan').onclick=async()=>{$('dlg').showModal();$('list').textContent='Suche läuft (6 Sekunden)…';
+  try{const f=await api('/api/scan');$('list').replaceChildren();
+    if(!f.length)$('list').textContent='Kein Node gefunden. Ist er eingeschaltet und nicht mit dem Handy verbunden?';
+    f.forEach(d=>{const b=el('button',`${d.name} (${d.rssi} dBm)`);b.onclick=()=>{api('/api/connect',{address:d.address});$('dlg').close()};$('list').append(b)})
+  }catch(x){$('list').textContent=x.message}};
+$('off').onclick=()=>{api('/api/connect',{address:null});$('dlg').close()};
+$('close').onclick=()=>$('dlg').close();
+socket();
+</script></html>
