@@ -19,6 +19,7 @@ section{flex:1;display:flex;flex-direction:column;min-width:0}
 .m.out{margin-left:auto;background:var(--own);border-radius:12px 12px 2px 12px}
 form{display:flex;gap:8px;padding:10px}#text{flex:1;min-width:0}
 .path{display:inline-block;font-size:12px;padding:3px 9px;margin-top:6px;background:transparent;border:1px solid var(--line);color:var(--text)}.path-detail{display:block;font-size:12px;margin-top:4px;color:var(--dim)}
+[hidden]{display:none!important}
 #back{display:none}dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;width:min(92vw,380px)}
 dialog button{width:100%;margin-top:8px}
 @media(max-width:700px){nav{width:100%}section{display:none}body.chat nav{display:none}body.chat section{display:flex}#back{display:block}}
@@ -26,7 +27,7 @@ dialog button{width:100%;margin-top:8px}
 <header><div id="status"><span id="dot"></span><span id="st">Verbinde mit Server…</span><small id="err"></small></div><button id="scan">Geräte suchen</button></header>
 <main><nav id="nav"></nav><section><div style="display:flex;align-items:center"><button id="back">Zurück</button><h1 id="title">Wähle links einen Kanal oder Kontakt</h1></div>
 <div id="log"></div><form id="form"><input id="text" maxlength="130" placeholder="Nachricht" autocomplete="off" disabled><button>Senden</button></form></section></main>
-<dialog id="dlg"><div id="list"></div><button id="off">Trennen</button><button id="close">Schließen</button></dialog>
+<dialog id="dlg"><div id="list"></div><form id="wifi" style="padding:10px 0 0"><input id="host" placeholder="IP des Nodes (WLAN)" required style="flex:1;min-width:0"><button style="width:auto;margin:0">Verbinden</button></form><button id="off">Trennen</button><button id="close">Schließen</button></dialog>
 <script>
 const $=id=>document.getElementById(id);
 let channels={},nodes=[],convs=[],unread=new Set(),openPaths=new Set(),current=null,connected=false,seq=0;
@@ -53,16 +54,14 @@ function bubble(m){
   const info=[m.out?null:m.sender,time(m.ts),m.hops==null?null:(m.hops?m.hops+' Hops':'direkt'),
     m.snr==null?null:'SNR '+m.snr+' dB',m.rssi==null?null:'RSSI '+m.rssi+' dBm',m.status].filter(Boolean);
   d.append(el('small',info.join(', ')));
-  const pathText=m.path?'Funkpfad: '+m.path:
-    (m.hops===0?'Direkt empfangen – keine Zwischenstationen':'Für diese Nachricht sind keine Pfaddaten verfügbar');
-  const btn=el('button','Funkpfad anzeigen','path'),line=el('small',pathText,'path-detail');
-  line.hidden=true;
-  btn.setAttribute('type','button');
-  btn.onclick=()=>{
-    line.hidden=!line.hidden;
-    btn.textContent=line.hidden?'Funkpfad anzeigen':'Funkpfad ausblenden';
-  };
-  d.append(btn,line);
+  if(!m.out){
+    const pathText=m.path?'Funkpfad: '+m.path:
+      (m.hops===0?'Direkt empfangen – keine Zwischenstationen':'Für diese Nachricht sind keine Pfaddaten verfügbar');
+    const btn=el('button','','path'),line=el('small',pathText,'path-detail');
+    const sync=()=>{line.hidden=!openPaths.has(m.id);btn.textContent=line.hidden?'Funkpfad anzeigen':'Funkpfad ausblenden'};
+    btn.type='button';
+    btn.onclick=()=>{openPaths.has(m.id)?openPaths.delete(m.id):openPaths.add(m.id);sync()};
+    sync();d.append(btn,line)}
   const old=$('m'+m.id);if(old)old.replaceWith(d);else{$('log').append(d);$('log').scrollTop=1e9}}
 async function open_(conv){
   current=conv;unread.delete(conv);document.body.classList.add('chat');
@@ -96,6 +95,8 @@ $('scan').onclick=async()=>{$('dlg').showModal();$('list').textContent='Suche l�
     if(!f.length)$('list').textContent='Kein Node gefunden. Ist er eingeschaltet und nicht mit dem Handy verbunden?';
     f.forEach(d=>{const b=el('button',`${d.name} (${d.rssi} dBm)`);b.onclick=()=>{api('/api/connect',{address:d.address});$('dlg').close()};$('list').append(b)})
   }catch(x){$('list').textContent=x.message}};
+$('wifi').onsubmit=async e=>{e.preventDefault();let h=$('host').value.trim();if(!h)return;if(!h.includes(':'))h+=':5000';
+  await api('/api/connect',{address:'tcp:'+h});$('dlg').close()};
 $('off').onclick=()=>{api('/api/connect',{address:null});$('dlg').close()};
 $('close').onclick=()=>$('dlg').close();
 socket();

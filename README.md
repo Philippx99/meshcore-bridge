@@ -18,3 +18,17 @@
 - **Kein Passwortschutz:** Jeder in deinem Netzwerk kann mitlesen und senden. Nicht im Gäste- oder öffentlichen WLAN nutzen und keine Portfreigabe im Router einrichten.
 - Nachrichten landen nur in `messages.db`, solange `bridge.py` läuft. Den PC also nicht in den Ruhezustand gehen lassen.
 - Verbindet er nicht: Node in Windows entfernen und neu koppeln, Node neu starten.
+
+## Raspberry Pi (Raspberry Pi OS Bookworm oder neuer)
+Ordner auf den Pi kopieren, darin `bash install-pi.sh` ausführen (ohne `sudo` davor). Die Bridge startet danach automatisch beim Booten.
+
+- Log ansehen: `journalctl -u meshcore-bridge -f`
+- Nach Änderungen: `sudo systemctl restart meshcore-bridge`
+- Alte Nachrichten übernehmen: `messages.db` vor dem ersten Start in den Ordner kopieren.
+
+## Node über WLAN (Windows und Pi)
+Der Node braucht ein ESP32-Board mit *Companion-WiFi*-Firmware, die in deinem Heim-WLAN angemeldet ist. Im Router eine feste IP vergeben, dann unter „Geräte suchen“ die IP eintragen (Port 5000).
+Der WLAN-Port des Nodes hat keine PIN: Jeder im Netzwerk kann dein Funkgerät nutzen.
+
+## Bluetooth auf dem Pi (optional)
+Vorher einmal koppeln: `bluetoothctl`, dann `scan on`, `pair <Adresse>` (PIN eingeben), `trust <Adresse>`, `disconnect <Adresse>`, `exit`.

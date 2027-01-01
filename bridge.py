@@ -176,8 +176,12 @@ async def session(address):
     """Eine Verbindung aufbauen und halten, bis sie abbricht oder das Ziel wechselt."""
     global mc
     await set_state(status="verbinde", error=None)
-    device = await BleakScanner.find_device_by_address(address, timeout=8)
-    m = await MeshCore.create_ble(address=address, device=device)
+    if address.startswith("tcp:"):  # Node mit WLAN-Firmware
+        host, port = address[4:].rsplit(":", 1)
+        m = await asyncio.wait_for(MeshCore.create_tcp(host, int(port)), 15)
+    else:
+        device = await BleakScanner.find_device_by_address(address, timeout=8)
+        m = await MeshCore.create_ble(address=address, device=device)
     if not m:
         raise ConnectionError("Node antwortet nicht")
     try:
@@ -236,9 +240,9 @@ async def ble_loop():
             delay = 2
         except Exception as e:
             text = str(e) or type(e).__name__
-            if any(w in text.lower() for w in ("powered", "turned on", "radio", "not available")):
-                text = "Bluetooth ist aus oder nicht verfügbar. Bitte in Windows einschalten."
-            log.warning("BLE-Fehler: %s", text)
+            if not address.startswith("tcp:") and any(w in text.lower() for w in ("powered", "turned on", "radio", "not available")):
+                text = "Bluetooth ist aus oder nicht verfügbar. Bitte einschalten."
+            log.warning("Verbindungsfehler: %s", text)
             await set_state(error=text)
         await set_state(status="getrennt", battery_mv=None)
         if state["address"] == address:
