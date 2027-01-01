@@ -26,4 +26,4 @@ UNIT
 sudo systemctl daemon-reload
 sudo systemctl enable meshcore-bridge
 sudo systemctl restart meshcore-bridge
-echo "Fertig: http://$(hostname -I | awk '{print $1}'):8080"
+echo "Fertig: http://$(hostname -I | awk '{print $1}'):1811"

@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from meshcore import MeshCore, EventType
 from pydantic import BaseModel
 
-BASE, PORT = Path(__file__).parent, 8080
+BASE, PORT = Path(__file__).parent, 1811
 NUS = "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
 log = logging.getLogger("bridge")
 

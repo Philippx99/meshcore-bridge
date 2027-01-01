@@ -12,7 +12,7 @@
        .venv\Scripts\python bridge.py
 
 5. **Firewall:** Bei der Nachfrage den Zugriff für **private Netzwerke** erlauben. Das WLAN muss in Windows als „Privat“ eingestellt sein.
-6. **Öffnen:** Die in der Konsole angezeigte URL (z. B. `http://192.168.178.20:8080`) am Handy aufrufen, dann „Geräte suchen“ und den Node wählen. Er wird gemerkt und automatisch neu verbunden.
+6. **Öffnen:** Die in der Konsole angezeigte URL (z. B. `http://192.168.178.20:1811`) am Handy aufrufen, dann „Geräte suchen“ und den Node wählen. Er wird gemerkt und automatisch neu verbunden.
 
 ## Hinweise
 - **Kein Passwortschutz:** Jeder in deinem Netzwerk kann mitlesen und senden. Nicht im Gäste- oder öffentlichen WLAN nutzen und keine Portfreigabe im Router einrichten.
