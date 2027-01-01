@@ -20,6 +20,10 @@ section{flex:1;display:flex;flex-direction:column;min-width:0}
 form{display:flex;gap:8px;padding:10px}#text{flex:1;min-width:0}
 .path{display:inline-block;font-size:12px;padding:3px 9px;margin-top:6px;background:transparent;border:1px solid var(--line);color:var(--text)}.path-detail{display:block;font-size:12px;margin-top:4px;color:var(--dim)}
 [hidden]{display:none!important}
+.tabs{display:flex;position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .tabs button{text-align:center;border-bottom:3px solid transparent}
+nav .tabs button.on{border-bottom-color:var(--hi);font-weight:700}
+nav button:disabled{cursor:default}.hint{padding:6px 12px}
 #back{display:none}dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;width:min(92vw,380px)}
 dialog button{width:100%;margin-top:8px}
 @media(max-width:700px){nav{width:100%}section{display:none}body.chat nav{display:none}body.chat section{display:flex}#back{display:block}}
@@ -30,7 +34,7 @@ dialog button{width:100%;margin-top:8px}
 <dialog id="dlg"><div id="list"></div><form id="wifi" style="padding:10px 0 0"><input id="host" placeholder="IP des Nodes (WLAN)" required style="flex:1;min-width:0"><button style="width:auto;margin:0">Verbinden</button></form><button id="off">Trennen</button><button id="close">Schließen</button></dialog>
 <script>
 const $=id=>document.getElementById(id);
-let channels={},nodes=[],convs=[],unread=new Set(),openPaths=new Set(),current=null,connected=false,seq=0;
+let channels={},nodes=[],convs=[],unread=new Set(),openPaths=new Set(),current=null,tab='chats',connected=false,seq=0;
 const el=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text??'';if(cls)e.className=cls;return e};
 const time=t=>t?new Date(t*1000).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'nie';
 async function api(path,body){
@@ -41,13 +45,28 @@ function item(conv,label,sub){
   const b=el('button',label,(conv==current?'on ':'')+(unread.has(conv)?'new':''));
   if(sub)b.append(el('small',sub));b.onclick=()=>open_(conv);$('nav').append(b)}
 function drawNav(){
-  $('nav').replaceChildren(el('h2','Kanäle'));
-  const ch=new Set([...Object.keys(channels).map(i=>'c:'+i),...convs.filter(c=>c[0]=='c')]);
-  ch.forEach(c=>item(c,name(c)));
-  $('nav').append(el('h2','Direktnachrichten und Nodes'));
-  const types=['Node','Chat','Repeater','Raumserver','Sensor'],seen=new Set();
-  nodes.forEach(n=>{const c='d:'+n.key.slice(0,12);seen.add(c);item(c,n.name,(types[n.type]||'Node')+', zuletzt '+time(n.last_seen))});
-  convs.filter(c=>c[0]=='d'&&!seen.has(c)).forEach(c=>item(c,name(c)));
+  const hasNew=unread.size?' •':'';
+  const tabs=el('div','','tabs');
+  [['chats','Chats'+hasNew],['nodes','Nodes ('+nodes.length+')']].forEach(([id,label])=>{
+    const t=el('button',label,tab==id?'on':'');t.onclick=()=>{tab=id;drawNav();$('nav').scrollTop=0};tabs.append(t)});
+  $('nav').replaceChildren(tabs);
+  if(tab=='chats'){
+    $('nav').append(el('h2','Kanäle'));
+    new Set([...Object.keys(channels).map(i=>'c:'+i),...convs.filter(c=>c[0]=='c')]).forEach(c=>item(c,name(c)));
+    $('nav').append(el('h2','Direktnachrichten'));
+    const dms=new Set(convs.filter(c=>c[0]=='d'));
+    if(current&&current[0]=='d')dms.add(current);
+    dms.forEach(c=>item(c,name(c)));
+    if(!dms.size)$('nav').append(el('small','Neue Nachricht: im Tab „Nodes“ einen Kontakt antippen.','hint'));
+  }else{
+    const types=['Node','Chat','Repeater','Raumserver','Sensor'];
+    if(!nodes.length)$('nav').append(el('small','Noch keine Adverts empfangen.','hint'));
+    nodes.forEach(n=>{
+      const b=el('button',n.name);
+      b.append(el('small',(types[n.type]||'Node')+', Schlüssel '+n.key.slice(0,12)),el('small','Zuletzt: '+time(n.last_seen)));
+      if(n.type==2)b.disabled=true;
+      else b.onclick=()=>{tab='chats';open_('d:'+n.key.slice(0,12))};
+      $('nav').append(b)})}
   if(current)$('title').textContent=name(current)}
 function bubble(m){
   const d=el('div',m.text,'m'+(m.out?' out':''));d.id='m'+m.id;
