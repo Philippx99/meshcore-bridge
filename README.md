@@ -1,3 +1,5 @@
+MeshCore Web-Bridge verbindet einen MeshCore-Companion-Node per Bluetooth oder WLAN mit einer Web-Oberfläche in deinem Heimnetz. Du kannst am Handy, Tablet oder PC Kanal- und Direktnachrichten lesen und schreiben, empfangene Nodes ansehen und bei Nachrichten den Funkpfad anzeigen lassen. Alle von der Bridge empfangenen Nachrichten werden lokal in SQLite gespeichert. Läuft unter Windows und auf dem Raspberry Pi.
+
 # MeshCore Web-Bridge unter Windows 10/11
 
 1. **Python installieren:** Python 3.10 oder neuer von python.org, dabei „Add python.exe to PATH“ anhaken.
